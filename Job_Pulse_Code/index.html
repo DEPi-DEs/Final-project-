@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JobPulse</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>window.Chart || document.write('<script src="/static/chart.umd.min.js"><\/script>');</script>
+<style>
+  :root {
+    --bg: #0a0f1f; --panel: #111933; --panel2: #0e152b; --line: #1e2a50;
+    --text: #e8ecff; --muted: #8f9bc4; --accent: #6366f1; --accent2: #818cf8;
+    --green: #34d399; --orange: #fb923c; --pink: #f472b6; --yellow: #fbbf24;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font-family: Inter, "Segoe UI", system-ui, sans-serif; font-size: 14px; }
+  .app { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+  aside { background: var(--panel2); border-right: 1px solid var(--line); padding: 20px 14px;
+          position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; }
+  .logo { font-size: 22px; font-weight: 700; margin: 0 8px 4px; }
+  .logo span { color: var(--accent2); }
+  .tag { color: var(--muted); font-size: 11px; margin: 0 8px 22px; }
+  nav a { display: block; padding: 10px 12px; border-radius: 8px; color: var(--muted);
+          text-decoration: none; margin-bottom: 4px; cursor: pointer; }
+  nav a:hover { background: #17214a; color: var(--text); }
+  nav a.active { background: var(--accent); color: #fff; }
+  .live { margin-top: auto; color: var(--muted); font-size: 12px; padding: 8px; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+         background: var(--green); margin-right: 6px; }
+  main { padding: 18px 22px 40px; min-width: 0; }
+  .top { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+  .top input, .top select { background: var(--panel); border: 1px solid var(--line); color: var(--text);
+          padding: 11px 14px; border-radius: 10px; font-size: 14px; outline: none; }
+  .top input { flex: 1; min-width: 220px; }
+  h1 { font-size: 26px; margin: 4px 0 2px; }
+  .sub { color: var(--muted); margin-bottom: 18px; }
+  .grid { display: grid; gap: 14px; margin-bottom: 14px; }
+  .kpis { grid-template-columns: repeat(4, 1fr) 1.3fr; }
+  .row3 { grid-template-columns: 1.5fr 1fr 1fr; }
+  .row2 { grid-template-columns: 1fr 1fr; }
+  .row3b { grid-template-columns: 1.4fr 1fr 1fr; }
+  .row2b { grid-template-columns: 1.3fr 1fr; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; min-width: 0; }
+  .card h3 { margin: 0 0 12px; font-size: 15px; }
+  .kpi { display: flex; gap: 14px; align-items: center; }
+  .ico { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; font-size: 22px; }
+  .kpi .v { font-size: 26px; font-weight: 700; }
+  .kpi .l { color: var(--muted); font-size: 12px; }
+  .chartbox { position: relative; height: 230px; }
+  .chartbox.tall { height: 250px; }
+  ol.skills { margin: 0; padding-left: 20px; }
+  ol.skills li { display: flex; justify-content: space-between; padding: 2px 0; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); font-size: 13px; }
+  th { color: var(--muted); font-weight: 500; }
+  td.num, th.num { text-align: right; }
+  .recent .job { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .recent .job:last-child { border: 0; }
+  .recent a { color: var(--text); text-decoration: none; font-weight: 600; }
+  .recent a:hover { color: var(--accent2); }
+  .muted { color: var(--muted); font-size: 12px; }
+  .insights { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .insight { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+  .insight b { display: block; margin-bottom: 4px; }
+  .empty { color: var(--muted); padding: 40px 0; text-align: center; }
+  #explorer { display: none; }
+  .scroll { overflow-x: auto; }
+  @media (max-width: 1100px) {
+    .app { grid-template-columns: 1fr; } aside { display: none; }
+    .kpis, .row3, .row2, .row3b, .row2b, .insights { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="logo">Job<span>Pulse</span></div>
+    <div class="tag">Real jobs. Real trends. Real insights.</div>
+    <nav>
+      <a class="active" data-view="overview" data-target="top">Overview</a>
+      <a data-view="overview" data-target="p-trend">Job Trends</a>
+      <a data-view="overview" data-target="p-skills">Skills Analysis</a>
+      <a data-view="overview" data-target="p-salary">Salary Analysis</a>
+      <a data-view="overview" data-target="p-companies">Companies &amp; Locations</a>
+      <a data-view="explorer" data-target="top">Data Explorer</a>
+    </nav>
+    <div class="live"><span class="dot"></span>Live data<br><span id="updated"></span></div>
+  </aside>
+
+  <main id="top">
+    <div class="top">
+      <input id="q" placeholder="Search job titles...">
+      <select id="source"><option value="all">All sources</option></select>
+      <select id="country"><option value="all">All countries</option></select>
+    </div>
+
+    <div id="overview">
+      <h1 id="hello">Hello</h1>
+      <div class="sub">Here's what's happening in the job market in your data.</div>
+
+      <div class="grid kpis">
+        <div class="card kpi"><div class="ico" style="background:#1d3a8a">💼</div>
+          <div><div class="v" id="k-total">–</div><div class="l">Total jobs</div></div></div>
+        <div class="card kpi"><div class="ico" style="background:#0f5132">🏢</div>
+          <div><div class="v" id="k-companies">–</div><div class="l">Companies</div></div></div>
+        <div class="card kpi"><div class="ico" style="background:#4c1d95">🗂</div>
+          <div><div class="v" id="k-sources">–</div><div class="l">Data sources</div></div></div>
+        <div class="card kpi"><div class="ico" style="background:#7c2d12">💰</div>
+          <div><div class="v" id="k-salary">–</div><div class="l">Average salary (EGP)</div></div></div>
+        <div class="card"><h3>Most in-demand skills</h3><ol class="skills" id="k-skills"></ol></div>
+      </div>
+
+      <div class="grid row3">
+        <div class="card" id="p-trend"><h3>Job postings trend</h3><div class="chartbox"><canvas id="c-trend"></canvas></div></div>
+        <div class="card"><h3 style="display:flex;justify-content:space-between;align-items:center;gap:8px">Job types
+            <select id="type-mode" style="background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:4px 8px;font-size:12px">
+              <option value="type">Employment type</option><option value="workplace">Workplace</option></select></h3><div class="chartbox"><canvas id="c-types"></canvas></div>
+          <div class="muted" id="type-note"></div></div>
+        <div class="card" id="p-locations"><h3>Top locations</h3><div class="chartbox"><canvas id="c-locations"></canvas></div>
+          <div class="muted" id="loc-note"></div></div>
+      </div>
+
+      <div class="grid row2">
+        <div class="card" id="p-skills"><h3>Top skills in demand</h3>
+          <div class="chartbox tall"><canvas id="c-skills"></canvas></div>
+          <div class="muted" id="skills-note"></div></div>
+        <div class="card" id="p-salary"><h3>Average salary by category (EGP)</h3>
+          <div class="chartbox tall"><canvas id="c-salary"></canvas></div></div>
+      </div>
+
+      <div class="grid row3b">
+        <div class="card"><h3>Job trends by category</h3><div class="chartbox"><canvas id="c-cats"></canvas></div></div>
+        <div class="card" id="p-companies"><h3>Top companies hiring</h3>
+          <table><thead><tr><th>Company</th><th class="num">Jobs</th></tr></thead><tbody id="t-companies"></tbody></table></div>
+        <div class="card"><h3>Jobs by source</h3><div class="chartbox"><canvas id="c-sources"></canvas></div></div>
+      </div>
+
+      <div class="grid row2b">
+        <div class="card recent"><h3>Recent jobs</h3><div id="recent"></div></div>
+        <div class="card"><h3>JobPulse insights</h3><div class="insights" style="grid-template-columns:1fr 1fr" id="insights"></div></div>
+      </div>
+    </div>
+
+    <div id="explorer">
+      <h1>Data Explorer</h1>
+      <div class="sub">Latest 100 matching jobs. Use the filters above to narrow down.</div>
+      <div class="card scroll">
+        <table><thead><tr><th>Title</th><th>Company</th><th>City</th><th>Type</th><th>Category</th><th>Source</th><th>Posted</th></tr></thead>
+        <tbody id="t-jobs"></tbody></table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => (n == null ? '–' : Number(n).toLocaleString());
+const COLORS = ['#6366f1','#34d399','#fb923c','#f472b6','#fbbf24','#38bdf8','#a78bfa'];
+Chart.defaults.color = '#8f9bc4';
+Chart.defaults.borderColor = '#1e2a50';
+Chart.defaults.maintainAspectRatio = false;
+const charts = {};
+function mk(id, cfg) { if (charts[id]) charts[id].destroy(); charts[id] = new Chart($('#' + id), cfg); }
+
+const h = new Date().getHours();
+$('#hello').textContent = (h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening') + ', Amal 👋';
+$('#updated').textContent = 'Updated ' + new Date().toLocaleString();
+
+function params() {
+  const p = new URLSearchParams();
+  p.set('source', $('#source').value);
+  p.set('country', $('#country').value);
+  p.set('q', $('#q').value.trim());
+  return p.toString();
+}
+
+async function loadOptions() {
+  const o = await (await fetch('/api/options')).json();
+  o.sources.forEach(s => $('#source').insertAdjacentHTML('beforeend', `<option>${esc(s)}</option>`));
+  o.countries.forEach(c => $('#country').insertAdjacentHTML('beforeend', `<option>${esc(c)}</option>`));
+}
+
+let lastData = null;
+function renderTypes() {
+  const d = lastData;
+  if (!d) return;
+  const wp = $('#type-mode').value === 'workplace';
+  const items = (wp ? d.workplaces : d.types) || [];
+  const unk = (wp ? d.unknown_workplaces : d.unknown_types) || 0;
+  mk('c-types', { type: 'doughnut', data: { labels: items.map(r => r.label),
+    datasets: [{ data: items.map(r => r.n), backgroundColor: COLORS, borderWidth: 0 }] },
+    options: { cutout: '65%', plugins: { legend: { position: 'right' } } } });
+  $('#type-note').textContent = unk
+    ? `${fmt(unk)} jobs (${Math.round(100 * unk / (d.kpis.total || 1))}%) have no ${wp ? 'workplace' : 'job type'} and are not shown.` : '';
+}
+$('#type-mode').addEventListener('change', renderTypes);
+
+async function loadOverview() {
+  const d = await (await fetch('/api/data?' + params())).json();
+  const k = d.kpis;
+  $('#k-total').textContent = fmt(k.total);
+  $('#k-companies').textContent = fmt(k.companies);
+  $('#k-sources').textContent = fmt(k.sources);
+  $('#k-salary').textContent = k.avg_salary_egp ? fmt(k.avg_salary_egp) : 'n/a';
+
+  const skillsTotal = d.skills_total || 1;
+  $('#k-skills').innerHTML = d.skills.length
+    ? d.skills.slice(0, 5).map(s => `<li><span>${esc(s.label)}</span><b>${Math.round(100 * s.n / skillsTotal)}%</b></li>`).join('')
+    : '<li class="muted">No skills data for this filter</li>';
+
+  mk('c-trend', { type: 'line', data: { labels: d.trend.map(r => r.label),
+    datasets: [{ data: d.trend.map(r => r.n), borderColor: '#6366f1', backgroundColor: 'rgba(99,102,241,.2)', fill: true, tension: .3, pointRadius: 2 }] },
+    options: { plugins: { legend: { display: false } } } });
+
+  lastData = d;
+  renderTypes();
+
+  const locTotal = d.locations.reduce((a, r) => a + r.n, 0) || 1;
+  mk('c-locations', { type: 'bar', data: { labels: d.locations.map(r => r.label),
+    datasets: [{ data: d.locations.map(r => +(100 * r.n / locTotal).toFixed(1)), backgroundColor: '#6366f1', borderRadius: 4 }] },
+    options: { indexAxis: 'y', plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => c.parsed.x + '%' } } } } });
+  const unk = d.unknown_locations || 0;
+  $('#loc-note').textContent = unk
+    ? `${fmt(unk)} jobs (${Math.round(100 * unk / (k.total || 1))}%) have no known location and are not shown.` : '';
+
+  mk('c-skills', { type: 'bar', data: { labels: d.skills.map(r => r.label),
+    datasets: [{ data: d.skills.map(r => +(100 * r.n / skillsTotal).toFixed(1)), backgroundColor: '#6366f1', borderRadius: 4 }] },
+    options: { plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => c.parsed.y + '%' } } } } });
+  $('#skills-note').textContent = d.skills.length ? 'Share of dataset jobs that list the skill (only the dataset source has skills).'
+    : 'Skills are only available for the "dataset" source.';
+
+  mk('c-salary', { type: 'bar', data: { labels: d.salary.map(r => r.label),
+    datasets: [{ data: d.salary.map(r => r.avg_mid), backgroundColor: '#34d399', borderRadius: 4 }] },
+    options: { plugins: { legend: { display: false } } } });
+
+  const months = [...new Set(d.category_trend.map(r => r.month))].sort();
+  mk('c-cats', { type: 'line', data: { labels: months,
+    datasets: d.categories.map((c, i) => ({ label: c, borderColor: COLORS[i], tension: .3, pointRadius: 2,
+      data: months.map(m => (d.category_trend.find(r => r.month === m && r.category === c) || { n: 0 }).n) })) },
+    options: { plugins: { legend: { position: 'bottom', labels: { boxWidth: 10 } } } } });
+
+  mk('c-sources', { type: 'doughnut', data: { labels: d.sources.map(r => r.label),
+    datasets: [{ data: d.sources.map(r => r.n), backgroundColor: COLORS, borderWidth: 0 }] },
+    options: { cutout: '60%', plugins: { legend: { position: 'right' } } } });
+
+  $('#t-companies').innerHTML = d.companies.length
+    ? d.companies.map(r => `<tr><td>${esc(r.label)}</td><td class="num">${fmt(r.n)}</td></tr>`).join('')
+    : '<tr><td colspan="2" class="muted">No company data</td></tr>';
+
+  $('#recent').innerHTML = d.recent.length
+    ? d.recent.map(r => `<div class="job">${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title)}</a>` : `<b>${esc(r.title)}</b>`}
+        <div class="muted">${esc(r.company || '—')} · ${esc(r.city || '—')} · ${esc(r.source)} · ${esc((r.posted_at || '').slice(0, 10))}</div></div>`).join('')
+    : '<div class="empty">No dated jobs for this filter</div>';
+
+  const ins = [];
+  if (d.skills[0]) ins.push(['⭐ Top skill', `${d.skills[0].label} appears in ${Math.round(100 * d.skills[0].n / skillsTotal)}% of dataset jobs.`]);
+  const topCity = d.locations.find(r => r.label !== 'Other');
+  if (topCity) ins.push(['📍 Top location', `${topCity.label} has ${Math.round(100 * topCity.n / locTotal)}% of the jobs.`]);
+  if (d.categories[0]) ins.push(['🗂 Top category', `${d.categories[0]} has the most postings.`]);
+  if (k.avg_salary_egp) ins.push(['💰 Salary', `Average midpoint is ${fmt(k.avg_salary_egp)} EGP, from ${fmt(k.with_salary)} jobs with a salary.`]);
+  $('#insights').innerHTML = ins.length ? ins.map(([t, b]) => `<div class="insight"><b>${t}</b>${esc(b)}</div>`).join('')
+    : '<div class="empty">No insights for this filter</div>';
+}
+
+async function loadExplorer() {
+  const d = await (await fetch('/api/jobs?' + params())).json();
+  $('#t-jobs').innerHTML = d.length ? d.map(r => `<tr>
+    <td>${r.url ? `<a style="color:#818cf8" href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title)}</a>` : esc(r.title)}</td>
+    <td>${esc(r.company || '—')}</td><td>${esc(r.city || '—')}</td><td>${esc(r.employment_type || '—')}</td>
+    <td>${esc(r.category || '—')}</td><td>${esc(r.source)}</td><td>${esc((r.posted_at || '').slice(0, 10))}</td></tr>`).join('')
+    : '<tr><td colspan="7" class="empty">No jobs match</td></tr>';
+}
+
+let view = 'overview';
+function refresh() { return view === 'overview' ? loadOverview() : loadExplorer(); }
+
+document.querySelectorAll('nav a').forEach(a => a.addEventListener('click', () => {
+  document.querySelectorAll('nav a').forEach(x => x.classList.remove('active'));
+  a.classList.add('active');
+  view = a.dataset.view;
+  $('#overview').style.display = view === 'overview' ? '' : 'none';
+  $('#explorer').style.display = view === 'explorer' ? 'block' : 'none';
+  refresh().then(() => { const t = document.getElementById(a.dataset.target); if (t) t.scrollIntoView({ behavior: 'smooth' }); });
+}));
+
+let timer;
+$('#q').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(refresh, 400); });
+$('#source').addEventListener('change', refresh);
+$('#country').addEventListener('change', refresh);
+
+loadOptions().then(refresh);
+</script>
+</body>
+</html>
